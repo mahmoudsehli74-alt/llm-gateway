@@ -1,0 +1,36 @@
+[Unit]
+Description=LLM API Gateway & Smart Free-Tier Router
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=llmgw
+Group=llmgw
+WorkingDirectory=/opt/llm-gateway
+ExecStart=/opt/llm-gateway/llm-gateway -config /opt/llm-gateway/config.json
+ExecReload=/bin/kill -HUP ${MAINPID}
+Restart=always
+RestartSec=3
+# Hard memory ceiling. The binary itself idles at ~15-25 MB RSS; this is
+# a backstop, not a target.
+MemoryMax=80M
+MemoryHigh=60M
+Environment=GOMEMLIMIT=32MiB
+Environment=GOGC=50
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ProtectHostname=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,55 @@
+{
+  "listen_addr": "127.0.0.1:8080",
+  "request_timeout_sec": 120,
+  "discovery_interval_hours": 6,
+  "max_body_bytes": 4194304,
+  "priority_models": [
+    "gemini-2.5-pro",
+    "gemini-2.5-flash",
+    "llama-3.3-70b-versatile"
+  ],
+  "providers": [
+    {
+      "name": "google",
+      "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "api_keys": [],
+      "free_only": true,
+      "free_allow_patterns": [
+        "^gemini-2\\.(5|0)-flash",
+        "^gemini-2\\.5-pro",
+        "^gemma"
+      ],
+      "free_deny_patterns": [
+        "^gemini-1\\.5",
+        "embedding",
+        "tts",
+        "image",
+        "veo",
+        "imagen"
+      ],
+      "cooldown_sec": 60
+    },
+    {
+      "name": "openrouter",
+      "base_url": "https://openrouter.ai/api/v1",
+      "api_keys": [],
+      "free_only": true,
+      "pricing_filter": true,
+      "cooldown_sec": 60
+    },
+    {
+      "name": "groq",
+      "base_url": "https://api.groq.com/openai/v1",
+      "api_keys": [],
+      "free_only": true,
+      "cooldown_sec": 60
+    },
+    {
+      "name": "deepseek",
+      "base_url": "https://api.deepseek.com/v1",
+      "api_keys": [],
+      "free_only": false,
+      "cooldown_sec": 60
+    }
+  ]
+}

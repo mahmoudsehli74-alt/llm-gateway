@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Gateway</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --panel2:#1c2230; --border:#2a3140;
+    --fg:#e6edf3; --muted:#8b949e;
+    --green:#3fb950; --amber:#d29922; --red:#f85149; --blue:#58a6ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;background:var(--bg);color:var(--fg)}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+  button{font:inherit}
+  header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
+  header h1{font-size:15px;margin:0;font-weight:600}
+  .spacer{flex:1}
+  main{padding:20px;max-width:1080px;margin:0 auto}
+  h2{font-size:13px;margin:0;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .sec{margin-bottom:24px}
+  .sec-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  .muted{color:var(--muted)}
+  .hint{color:var(--muted);font-size:11px}
+
+  /* buttons */
+  .btn{background:var(--panel2);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:7px 13px;cursor:pointer;font-weight:600;font-size:13px}
+  .btn:hover{border-color:var(--blue)}
+  .btn.sm{padding:3px 9px;font-size:12px;font-weight:500}
+  .btn.primary{background:#10243a;border-color:var(--blue);color:var(--blue)}
+  .btn.danger{color:var(--red);border-color:rgba(248,81,73,.45)}
+  .btn.copy{padding:7px 14px}
+  .btn:disabled{opacity:.5;cursor:default}
+
+  /* connection bar */
+  .connect{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:20px}
+  .ccard{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+  .ccard .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600;margin-bottom:8px}
+  .ccard .row{display:flex;gap:8px;align-items:center}
+  .ccard input{flex:1;background:#0b0f14;border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:8px 10px;font:13px ui-monospace,Menlo,Consolas,monospace;min-width:0}
+  .ccard input:focus{outline:none;border-color:var(--blue)}
+
+  /* banner */
+  .banner{display:flex;align-items:center;gap:10px;padding:11px 16px;border-radius:10px;font-weight:600;font-size:13px;margin-bottom:8px;border:1px solid transparent;word-break:break-word}
+  .banner.ok{background:rgba(63,185,80,.12);border-color:rgba(63,185,80,.4);color:var(--green)}
+  .banner.warn{background:rgba(210,153,34,.12);border-color:rgba(210,153,34,.4);color:var(--amber)}
+  .banner.err{background:rgba(248,81,73,.12);border-color:rgba(248,81,73,.4);color:var(--red)}
+  .banner .dot{width:9px;height:9px;border-radius:50%;background:currentColor;flex:none;animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+  .gstats{display:flex;flex-wrap:wrap;gap:16px;padding:0 4px 16px;font-size:12px;color:var(--muted)}
+  .gstats b{color:var(--fg);font-weight:600}
+
+  /* provider cards */
+  .pcard{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+  .pcard-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .pcard-h .pname{font-weight:700;font-size:14px}
+  .pcard-h .purl{font-size:11px;color:var(--muted);word-break:break-all}
+  .badge{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid transparent;white-space:nowrap}
+  .b-green{background:rgba(63,185,80,.14);color:var(--green);border-color:rgba(63,185,80,.4)}
+  .b-amber{background:rgba(210,153,34,.14);color:var(--amber);border-color:rgba(210,153,34,.4)}
+  .b-red{background:rgba(248,81,73,.14);color:var(--red);border-color:rgba(248,81,73,.4)}
+  .b-blue{background:rgba(88,166,255,.12);color:var(--blue);border-color:rgba(88,166,255,.35)}
+  .b-grey{background:rgba(139,148,158,.12);color:var(--muted);border-color:rgba(139,148,158,.35)}
+  .ptotals{display:flex;flex-wrap:wrap;gap:14px;margin:9px 0 4px;font-size:12px;color:var(--muted)}
+  .ptotals b{color:var(--fg);font-weight:600}
+  .pdisco{font-size:11px;color:var(--amber);margin-bottom:6px}
+  .keys{margin-top:6px;border-top:1px solid var(--border);padding-top:8px}
+  .key{display:flex;align-items:center;gap:10px;padding:5px 0;flex-wrap:wrap;font-size:12.5px}
+  .key code{background:#0b0f14;border:1px solid var(--border);border-radius:6px;padding:1px 7px}
+  .k-stats{color:var(--muted)}
+  .k-quota{color:var(--blue);font-weight:600}
+  .k-err{color:var(--red)}
+  .k-cd{color:var(--amber);font-weight:600}
+  .manual{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;border-top:1px dashed var(--border);padding-top:9px}
+  .manual .mlbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .chip button{background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;padding:0;line-height:1}
+  .chip button:hover{color:var(--red)}
+  .manual input{background:#0b0f14;border:1px solid var(--border);color:var(--fg);border-radius:7px;padding:4px 9px;font-size:12.5px;width:210px}
+  .manual input:focus{outline:none;border-color:var(--blue)}
+  .empty{color:var(--muted);font-size:13px;padding:14px;text-align:center;background:var(--panel);border:1px dashed var(--border);border-radius:12px}
+
+  /* model ranking */
+  ul#models{list-style:none;margin:0;padding:0;background:var(--panel);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  .mrow{display:flex;align-items:center;gap:12px;padding:9px 14px;border-bottom:1px solid var(--border);background:var(--panel)}
+  .mrow:last-child{border-bottom:none}
+  .mrow.dragging{opacity:.4}
+  .mrow.over{border-top:2px solid var(--blue)}
+  .grip{cursor:grab;color:var(--muted);user-select:none;font-size:13px;letter-spacing:-2px}
+  .rank{width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--panel2);border:1px solid var(--border);border-radius:7px;font-size:12px;font-weight:700;color:var(--muted)}
+  .mrow:nth-child(1) .rank{color:var(--green);border-color:rgba(63,185,80,.5)}
+  .mid{flex:1;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;word-break:break-all}
+  .mprov{font-size:11px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:1px 9px;white-space:nowrap}
+  .marrows{display:flex;gap:4px}
+  .marrows button{background:var(--panel2);border:1px solid var(--border);color:var(--fg);border-radius:6px;width:26px;height:24px;cursor:pointer;font-size:12px;line-height:1}
+  .marrows button:hover{border-color:var(--blue);color:var(--blue)}
+  .marrows button:disabled{opacity:.3;cursor:default}
+  #rank-saving{font-size:12px;color:var(--muted);min-width:70px}
+
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(8,11,16,.88);display:none;align-items:flex-start;justify-content:center;z-index:50;overflow-y:auto;padding:40px 16px}
+  .overlay.open{display:flex}
+  .modalbox{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:24px;width:520px;max-width:100%}
+  .modalbox h3{margin:0 0 14px;font-size:16px}
+  .presets{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .presets .btn{font-weight:500}
+  .presets .btn.on{border-color:var(--blue);color:var(--blue);background:#10243a}
+  label{display:block;margin:10px 0;font-size:12.5px;font-weight:600;color:var(--muted)}
+  label input,label textarea{display:block;width:100%;margin-top:5px;background:#0b0f14;border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:8px 10px;font:13px ui-monospace,Menlo,Consolas,monospace;font-weight:400}
+  label textarea{resize:vertical;min-height:64px}
+  label input:focus,label textarea:focus{outline:none;border-color:var(--blue)}
+  label .hint{font-weight:400}
+  .chk{display:inline-flex;align-items:center;gap:7px;margin:8px 16px 8px 0;font-weight:500}
+  .chk input{display:inline-block;width:auto;margin:0}
+  details{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
+  summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--muted)}
+  summary:hover{color:var(--fg)}
+  .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+  #m-err{color:var(--red);font-size:12px;min-height:16px;margin-top:8px}
+
+  .toast{position:fixed;bottom:18px;right:18px;background:var(--panel2);border:1px solid var(--border);padding:11px 16px;border-radius:10px;display:none;z-index:60;box-shadow:0 6px 24px rgba(0,0,0,.45);font-size:13px;max-width:420px}
+  .toast.ok{border-color:var(--green)}
+  .toast.err{border-color:var(--red)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ LLM Gateway</h1>
+  <div class="spacer"></div>
+  <button class="btn sm" id="btn-refresh">Refresh</button>
+</header>
+
+<main>
+  <!-- 1. Quick-copy connection bar -->
+  <section class="connect">
+    <div class="ccard">
+      <div class="lbl">Unified Base URL</div>
+      <div class="row"><input id="conn-url" readonly value="http://127.0.0.1:8080/v1"><button class="btn copy" data-copy="conn-url">Copy</button></div>
+    </div>
+    <div class="ccard">
+      <div class="lbl">Unified API Key</div>
+      <div class="row"><input id="conn-key" readonly value="sk-gateway-local"><button class="btn copy" data-copy="conn-key">Copy</button></div>
+    </div>
+    <div class="ccard">
+      <div class="lbl">Auto Model ID</div>
+      <div class="row"><input id="conn-model" readonly value="auto"><button class="btn copy" data-copy="conn-model">Copy</button></div>
+    </div>
+  </section>
+
+  <!-- 3. Status banner + global usage -->
+  <div class="banner ok" id="banner"><span class="dot"></span><span id="banner-text">Loading…</span></div>
+  <div class="gstats" id="gstats"></div>
+
+  <!-- 3. Providers, keys health & quota -->
+  <section class="sec">
+    <div class="sec-head">
+      <h2>Providers &amp; Keys</h2>
+      <div class="spacer"></div>
+      <button class="btn primary" id="btn-add">+ Add Provider</button>
+    </div>
+    <div id="providers"><div class="empty">Loading…</div></div>
+  </section>
+
+  <!-- 4. Unified model ranking -->
+  <section class="sec">
+    <div class="sec-head">
+      <h2>Model Ranking</h2>
+      <span class="hint">strongest → weakest · “auto” follows this order</span>
+      <div class="spacer"></div>
+      <span id="rank-saving"></span>
+    </div>
+    <ul id="models"><li class="mrow"><span class="mid muted">Loading…</span></li></ul>
+  </section>
+</main>
+
+<!-- 2. Add / Edit provider modal -->
+<div class="overlay" id="modal">
+  <div class="modalbox">
+    <h3 id="m-title">Add Provider</h3>
+    <div class="presets">
+      <span class="hint">Presets:</span>
+      <button class="btn sm" data-preset="google">Google AI Studio</button>
+      <button class="btn sm" data-preset="openrouter">OpenRouter</button>
+      <button class="btn sm" data-preset="groq">Groq</button>
+      <button class="btn sm" data-preset="deepseek">DeepSeek</button>
+    </div>
+    <label>Provider Name
+      <input id="m-name" placeholder="groq" autocomplete="off">
+    </label>
+    <label>Base URL
+      <input id="m-base" placeholder="https://api.groq.com/openai/v1" autocomplete="off">
+    </label>
+    <label>API Keys <span class="hint">— one per line</span>
+      <textarea id="m-keys" placeholder="gsk_one&#10;gsk_two" spellcheck="false"></textarea>
+    </label>
+    <label>Manual Model IDs <span class="hint">— optional, one per line; used when the provider has no /models endpoint or auto-fetch fails</span>
+      <textarea id="m-manual" placeholder="llama-3.3-70b-versatile" spellcheck="false"></textarea>
+    </label>
+    <details id="m-adv">
+      <summary>Advanced (free-tier filters)</summary>
+      <div style="margin-top:8px">
+        <label class="chk"><input type="checkbox" id="m-free" checked> Free models only</label>
+        <label class="chk"><input type="checkbox" id="m-pricing"> Pricing filter (OpenRouter $0/$0)</label>
+        <label>Allow patterns <span class="hint">— regex, one per line</span>
+          <textarea id="m-allow" spellcheck="false"></textarea>
+        </label>
+        <label>Deny patterns <span class="hint">— regex, one per line</span>
+          <textarea id="m-deny" spellcheck="false"></textarea>
+        </label>
+        <label>Cooldown seconds
+          <input id="m-cooldown" type="number" min="1" value="60">
+        </label>
+      </div>
+    </details>
+    <div id="m-err"></div>
+    <div class="modal-actions">
+      <button class="btn" id="m-cancel">Cancel</button>
+      <button class="btn primary" id="m-save">Save &amp; Fetch Models</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+/* ---------- state ---------- */
+let cfg = null;              // last GET /v1/config
+let st = null;               // last GET /v1/status
+let modalOpen = false;
+let editOrigName = null;     // provider name being edited (null = adding)
+let rankBusy = false, pendingIds = null, rankMsgTimer = null;
+let dragIdx = null;
+let modelsArr = [];          // rendered model order (ids + providers)
+
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const main = $('main');
+
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g,
+    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function toast(msg, ok = true){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast ' + (ok ? 'ok' : 'err');
+  t.style.display = 'block';
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.style.display = 'none', 3600);
+}
+async function api(path, opts = {}){
+  return fetch(path, opts);
+}
+function lines(v){
+  return String(v || '').split('\n').map(s => s.trim()).filter(Boolean);
+}
+function fmtNum(n){
+  if (n == null) return '—';
+  if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+  if (n >= 1000) return (n / 1000).toFixed(n >= 10e3 ? 0 : 1).replace(/\.0$/, '') + 'k';
+  return String(n);
+}
+
+/* ---------- data loading ---------- */
+async function load(){
+  try{
+    const [rc, rs] = await Promise.all([api('/v1/config'), api('/v1/status')]);
+    if (!rc.ok || !rs.ok) throw new Error('HTTP ' + rc.status + '/' + rs.status);
+    cfg = await rc.json();
+    st = await rs.json();
+    renderAll();
+  }catch(e){
+    toast('Failed to load: ' + e.message, false);
+  }
+}
+async function refreshStatus(){
+  try{
+    const rs = await api('/v1/status');
+    if (!rs.ok) return;
+    st = await rs.json();
+    if (!modalOpen && dragIdx == null && !rankBusy && !inputFocused()){
+      renderBanner(); renderProviders(); renderModels();
+    }else if (!modalOpen && dragIdx == null && !rankBusy){
+      renderBanner();
+    }
+  }catch(e){ /* transient */ }
+}
+function inputFocused(){
+  const ae = document.activeElement;
+  return !!ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA') && main.contains(ae);
+}
+function renderAll(){ renderBanner(); renderGStats(); renderProviders(); renderModels(); }
+
+/* ---------- banner + global usage ---------- */
+function renderBanner(){
+  const b = $('#banner'), t = $('#banner-text');
+  if (!st){ return; }
+  const s = st.status || 'ok';
+  b.className = 'banner ' + (s === 'ok' ? 'ok' : s === 'degraded' ? 'warn' : 'err');
+  t.textContent = st.summary || (s === 'ok' ? 'All Systems Operational' : 'Degraded');
+  renderGStats();
+}
+function renderGStats(){
+  const g = (st && st.totals) || {};
+  let html = '';
+  html += '<span>Today <b>' + fmtNum(g.requests_today) + '</b> requests</span>';
+  html += '<span>Succeeded <b>' + fmtNum(g.successes) + '</b></span>';
+  html += '<span>Errors <b>' + fmtNum(g.errors) + '</b></span>';
+  if (g.remaining_requests != null){
+    html += '<span>Rate limit left <b>' + fmtNum(g.remaining_requests) + '</b> req</span>';
+  }
+  html += '<span>Free models <b>' + fmtNum(st ? st.free_models_count : 0) + '</b></span>';
+  $('#gstats').innerHTML = html;
+}
+
+/* ---------- providers & keys ---------- */
+const PSTATUS = {
+  healthy:  ['b-green',  'Operational'],
+  degraded: ['b-amber',  'Degraded'],
+  error:    ['b-red',    'Error'],
+  manual:   ['b-blue',   'Manual models'],
+  keyless:  ['b-grey',   'No keys'],
+};
+function renderProviders(){
+  const box = $('#providers');
+  if (!cfg){ box.innerHTML = '<div class="empty">Loading…</div>'; return; }
+  if (!cfg.providers || !cfg.providers.length){
+    box.innerHTML = '<div class="empty">No providers yet — click “+ Add Provider”.</div>';
+    return;
+  }
+  const stByName = {};
+  ((st && st.providers) || []).forEach(p => stByName[p.name] = p);
+
+  box.innerHTML = cfg.providers.map(p => {
+    const sp = stByName[p.name] || {};
+    const [cls, label] = PSTATUS[sp.status] || ['b-grey', '…'];
+    const totals = sp.totals || {};
+    let totalsHtml = '';
+    if (sp.status){
+      totalsHtml += '<span>Today <b>' + fmtNum(totals.requests_today) + '</b></span>';
+      totalsHtml += '<span>OK <b>' + fmtNum(totals.successes) + '</b></span>';
+      totalsHtml += '<span>Errors <b>' + fmtNum(totals.errors) + '</b></span>';
+      totalsHtml += '<span>All keys <b>' + fmtNum(totals.requests) + '</b> req</span>';
+      if (totals.remaining_requests != null){
+        totalsHtml += '<span>Left <b>' + fmtNum(totals.remaining_requests) + '</b> req</span>';
+      }
+    }
+    const disco = sp.last_discovery || '';
+    let discoHtml = '';
+    if (disco && disco !== 'ok' && disco !== 'pending'){
+      discoHtml = '<div class="pdisco">Discovery: ' + esc(disco) + '</div>';
+    }
+
+    const keys = (sp.keys || []);
+    let keysHtml = '';
+    if (keys.length){
+      keysHtml = '<div class="keys">' + keys.map(k => keyRowHtml(k)).join('') + '</div>';
+    }else if (!(p.api_keys || []).length){
+      keysHtml = '<div class="keys"><div class="key"><span class="k-stats">No API keys configured</span></div></div>';
+    }
+
+    const manual = p.manual_models || [];
+    const chips = manual.map((m, i) =>
+      '<span class="chip">' + esc(m) + '<button data-act="mdel" data-i="' + i + '" title="Remove">✕</button></span>').join('');
+
+    return '<div class="pcard" data-name="' + esc(p.name) + '">' +
+      '<div class="pcard-h">' +
+        '<span class="pname">' + esc(p.name) + '</span>' +
+        '<span class="badge ' + cls + '">' + label + '</span>' +
+        '<span class="purl">' + esc(p.base_url) + '</span>' +
+        '<span class="spacer"></span>' +
+        '<button class="btn sm" data-act="fetch">Fetch Free Models</button>' +
+        '<button class="btn sm" data-act="edit">Edit</button>' +
+        '<button class="btn sm danger" data-act="del">Delete</button>' +
+      '</div>' +
+      (totalsHtml ? '<div class="ptotals">' + totalsHtml + '</div>' : '') +
+      discoHtml +
+      keysHtml +
+      '<div class="manual">' +
+        '<span class="mlbl">Manual models</span>' + chips +
+        '<input class="madd" placeholder="add model ID…" spellcheck="false">' +
+        '<button class="btn sm" data-act="madd">Add</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+function keyRowHtml(k){
+  const ok = k.healthy;
+  const badge = ok
+    ? '<span class="badge b-green">Healthy</span>'
+    : '<span class="badge b-amber" data-expires="' + (Date.now() + (k.cooldown_remaining_sec || 0) * 1000) + '">Cooldown</span>';
+  let html = '<div class="key">' + badge +
+    '<code>' + esc(k.key_prefix) + '</code>' +
+    '<span class="k-stats">Today <b>' + fmtNum(k.requests_today) + '</b> · total <b>' + fmtNum(k.requests) + '</b></span>';
+  const q = k.quota;
+  if (q){
+    const parts = [];
+    if (q.remaining_requests != null){
+      parts.push(fmtNum(q.remaining_requests) + (q.limit_requests != null ? '/' + fmtNum(q.limit_requests) : '') + ' req left');
+    }
+    if (q.remaining_tokens != null){
+      parts.push(fmtNum(q.remaining_tokens) + (q.limit_tokens != null ? '/' + fmtNum(q.limit_tokens) : '') + ' tok left');
+    }
+    if (parts.length) html += '<span class="k-quota">' + parts.join(' · ') + '</span>';
+  }
+  if (!ok){
+    html += '<span class="k-err">' + esc(k.error || 'cooling down') + '</span>';
+  }
+  html += '</div>';
+  return html;
+}
+
+/* countdown ticker: rebuild remaining seconds from absolute expiry */
+setInterval(() => {
+  const now = Date.now();
+  $$('[data-expires]').forEach(el => {
+    const left = Math.max(0, Math.ceil((+el.dataset.expires - now) / 1000));
+    if (left > 0){
+      el.textContent = 'Cooldown ' + left + 's';
+    }else{
+      el.textContent = 'Healthy';
+      el.className = 'badge b-green';
+    }
+  });
+}, 1000);
+
+/* ---------- model ranking ---------- */
+function renderModels(){
+  const ul = $('#models');
+  modelsArr = (st && st.ranked_free_models) ? st.ranked_free_models.slice() : [];
+  if (!modelsArr.length){
+    ul.innerHTML = '<li class="mrow"><span class="mid muted">No active models yet — add a provider or run discovery.</span></li>';
+    return;
+  }
+  ul.innerHTML = modelsArr.map((m, i) =>
+    '<li class="mrow" draggable="true" data-i="' + i + '">' +
+      '<span class="grip" title="Drag to reorder">⠿</span>' +
+      '<span class="rank">' + (i + 1) + '</span>' +
+      '<span class="mid">' + esc(m.id) + '</span>' +
+      '<span class="mprov">' + esc(m.provider) + '</span>' +
+      '<span class="marrows">' +
+        '<button data-act="up" title="Move up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+        '<button data-act="down" title="Move down"' + (i === modelsArr.length - 1 ? ' disabled' : '') + '>↓</button>' +
+      '</span>' +
+    '</li>').join('');
+}
+function orderIds(){ return modelsArr.map(m => m.id); }
+
+function moveModel(i, dir){
+  const j = i + dir;
+  if (j < 0 || j >= modelsArr.length) return;
+  const arr = modelsArr.slice();
+  [arr[i], arr[j]] = [arr[j], arr[i]];
+  modelsArr = arr;
+  renderModels();
+  queueOrderSave(orderIds());
+}
+function dragMove(from, to){
+  if (from === to || from == null || to == null) return;
+  const arr = modelsArr.slice();
+  const [item] = arr.splice(from, 1);
+  arr.splice(to, 0, item);
+  modelsArr = arr;
+  renderModels();
+  queueOrderSave(orderIds());
+}
+
+async function queueOrderSave(ids){
+  pendingIds = ids;
+  if (rankBusy) return;
+  rankBusy = true;
+  setRankMsg('Saving…');
+  try{
+    while (pendingIds){
+      const cur = pendingIds;
+      pendingIds = null;
+      cfg.priority_models = cur;
+      const ok = await postConfig(false);
+      if (!ok){ setRankMsg('Save failed'); break; }
+      setRankMsg('Saved ✓');
+    }
+  }finally{
+    rankBusy = false;
+    await refreshStatus();
+    clearTimeout(rankMsgTimer);
+    rankMsgTimer = setTimeout(() => setRankMsg(''), 1600);
+  }
+}
+function setRankMsg(s){
+  $('#rank-saving').textContent = s;
+}
+
+/* drag & drop */
+$('#models').addEventListener('dragstart', e => {
+  const row = e.target.closest('.mrow');
+  if (!row || row.dataset.i == null) return;
+  dragIdx = +row.dataset.i;
+  row.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', String(dragIdx));
+});
+$('#models').addEventListener('dragover', e => {
+  if (dragIdx == null) return;
+  e.preventDefault();
+  const row = e.target.closest('.mrow');
+  $$('.mrow', $('#models')).forEach(r => r.classList.remove('over'));
+  if (row) row.classList.add('over');
+});
+$('#models').addEventListener('drop', e => {
+  e.preventDefault();
+  const row = e.target.closest('.mrow');
+  $$('.mrow', $('#models')).forEach(r => r.classList.remove('over'));
+  if (row && dragIdx != null) dragMove(dragIdx, +row.dataset.i);
+  dragIdx = null;
+});
+$('#models').addEventListener('dragend', () => {
+  dragIdx = null;
+  $$('.mrow', $('#models')).forEach(r => r.classList.remove('dragging', 'over'));
+});
+
+$('#models').addEventListener('click', e => {
+  const btn = e.target.closest('button');
+  if (!btn || btn.dataset.act == null) return;
+  const row = btn.closest('.mrow');
+  if (!row || row.dataset.i == null) return;
+  const i = +row.dataset.i;
+  if (btn.dataset.act === 'up') moveModel(i, -1);
+  if (btn.dataset.act === 'down') moveModel(i, 1);
+});
+
+/* ---------- config save ---------- */
+async function postConfig(reloadOnFail = true){
+  try{
+    const res = await api('/v1/config', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(cfg),
+    });
+    if (!res.ok){
+      const j = await res.json().catch(() => ({}));
+      const msg = (j.error && j.error.message) || ('HTTP ' + res.status);
+      toast('Save failed: ' + msg, false);
+      if (reloadOnFail) await load();
+      return false;
+    }
+    return true;
+  }catch(e){
+    toast('Save error: ' + e.message, false);
+    if (reloadOnFail) await load();
+    return false;
+  }
+}
+
+/* ---------- provider actions ---------- */
+$('#providers').addEventListener('click', async e => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const card = e.target.closest('.pcard');
+  if (!card) return;
+  const name = card.dataset.name;
+  const act = btn.dataset.act;
+
+  if (act === 'fetch'){ await fetchModels(name); return; }
+
+  if (act === 'edit'){
+    const p = cfg.providers.find(p => p.name === name);
+    if (p) openModal(p);
+    return;
+  }
+
+  if (act === 'del'){
+    if (!confirm('Delete provider “' + name + '” and all of its keys?')) return;
+    cfg.providers = cfg.providers.filter(p => p.name !== name);
+    if (await postConfig()){ await load(); toast('Deleted ' + name); }
+    return;
+  }
+
+  if (act === 'mdel'){
+    const p = cfg.providers.find(p => p.name === name);
+    if (!p) return;
+    const i = +btn.dataset.i;
+    const removed = (p.manual_models || [])[i];
+    p.manual_models = (p.manual_models || []).filter((_, idx) => idx !== i);
+    if (await postConfig()){ await load(); toast('Removed ' + removed); }
+    return;
+  }
+
+  if (act === 'madd'){
+    const input = card.querySelector('.madd');
+    await addManual(name, input);
+    return;
+  }
+});
+$('#providers').addEventListener('keydown', async e => {
+  if (e.key !== 'Enter') return;
+  const input = e.target.closest('.madd');
+  if (!input) return;
+  e.preventDefault();
+  const card = e.target.closest('.pcard');
+  await addManual(card.dataset.name, input);
+});
+async function addManual(name, input){
+  const id = (input.value || '').trim();
+  if (!id){ return; }
+  const p = cfg.providers.find(p => p.name === name);
+  if (!p) return;
+  p.manual_models = p.manual_models || [];
+  if (p.manual_models.some(m => m.toLowerCase() === id.toLowerCase())){
+    toast('“' + id + '” is already in the list', false);
+    input.value = '';
+    return;
+  }
+  p.manual_models.push(id);
+  if (await postConfig()){
+    await load();
+    toast('Added ' + id + ' to ' + name);
+  }
+}
+
+async function fetchModels(name){
+  try{
+    const res = await api('/v1/discover', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({provider: name, wait: true}),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok){
+      toast('Fetch failed: ' + ((j.error && j.error.message) || res.status), false);
+      return;
+    }
+    await load();
+    const health = (j.health || {})[name] || '';
+    const n = (st.ranked_free_models || []).filter(m => m.provider === name).length;
+    if (health && health !== 'ok' && !health.startsWith('manual')){
+      toast(name + ': fetch failed (' + health + ') — you can add manual models', false);
+    }else{
+      toast(name + ': ' + n + ' active model' + (n === 1 ? '' : 's') + (health ? ' (' + health + ')' : ''));
+    }
+  }catch(e){
+    toast('Fetch error: ' + e.message, false);
+  }
+}
+
+/* ---------- add / edit modal ---------- */
+const PRESETS = {
+  google: {
+    base: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    free: true, pricing: false,
+    allow: '^gemini-2\\.(5|0)-flash\n^gemini-2\\.5-pro\n^gemma',
+    deny: '^gemini-1\\.5\nembedding\ntts\nimage\nveo\nimagen',
+  },
+  openrouter: { base: 'https://openrouter.ai/api/v1', free: true, pricing: true, allow: '', deny: '' },
+  groq:       { base: 'https://api.groq.com/openai/v1', free: true, pricing: false, allow: '', deny: '' },
+  deepseek:   { base: 'https://api.deepseek.com/v1', free: false, pricing: false, allow: '', deny: '' },
+};
+function openModal(p){
+  modalOpen = true;
+  editOrigName = p ? p.name : null;
+  $('#m-title').textContent = p ? 'Edit Provider — ' + p.name : 'Add Provider';
+  $('#m-name').value = p ? p.name : '';
+  $('#m-base').value = p ? p.base_url : '';
+  $('#m-keys').value = p ? (p.api_keys || []).join('\n') : '';
+  $('#m-manual').value = p ? (p.manual_models || []).join('\n') : '';
+  $('#m-free').checked = p ? !!p.free_only : true;
+  $('#m-pricing').checked = p ? !!p.pricing_filter : false;
+  $('#m-allow').value = p ? (p.free_allow_patterns || []).join('\n') : '';
+  $('#m-deny').value = p ? (p.free_deny_patterns || []).join('\n') : '';
+  $('#m-cooldown').value = (p && p.cooldown_sec) ? p.cooldown_sec : 60;
+  $('#m-err').textContent = '';
+  $('#m-adv').open = false;
+  $$('.presets .btn').forEach(b => b.classList.remove('on'));
+  $('#modal').classList.add('open');
+  $('#m-name').focus();
+}
+function closeModal(){
+  modalOpen = false;
+  $('#modal').classList.remove('open');
+}
+$('#btn-add').addEventListener('click', () => openModal(null));
+$('#m-cancel').addEventListener('click', closeModal);
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && modalOpen) closeModal(); });
+
+$$('.presets .btn').forEach(b => b.addEventListener('click', () => {
+  const p = PRESETS[b.dataset.preset];
+  if (!p) return;
+  $$('.presets .btn').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  $('#m-base').value = p.base;
+  $('#m-free').checked = p.free;
+  $('#m-pricing').checked = p.pricing;
+  $('#m-allow').value = p.allow;
+  $('#m-deny').value = p.deny;
+  if (!$('#m-name').value.trim()) $('#m-name').value = b.dataset.preset;
+  $('#m-adv').open = true;
+}));
+
+$('#m-save').addEventListener('click', async () => {
+  const name = $('#m-name').value.trim();
+  const base = $('#m-base').value.trim().replace(/\/+$/, '');
+  const keys = lines($('#m-keys').value);
+  const manual = lines($('#m-manual').value);
+  const err = $('#m-err');
+  err.textContent = '';
+  if (!name){ err.textContent = 'Provider name is required.'; return; }
+  if (!base){ err.textContent = 'Base URL is required.'; return; }
+  if (!keys.length && !manual.length){
+    err.textContent = 'Enter at least one API key or one manual model ID.';
+    return;
+  }
+  if (cfg.providers.some(p => p.name === name && p.name !== editOrigName)){
+    err.textContent = 'A provider named “' + name + '” already exists.';
+    return;
+  }
+  const prov = {
+    name,
+    base_url: base,
+    api_keys: keys,
+    free_only: $('#m-free').checked,
+    pricing_filter: $('#m-pricing').checked,
+    free_allow_patterns: lines($('#m-allow').value),
+    free_deny_patterns: lines($('#m-deny').value),
+    cooldown_sec: Math.max(1, parseInt($('#m-cooldown').value, 10) || 60),
+    manual_models: manual,
+  };
+  const idx = cfg.providers.findIndex(p => p.name === editOrigName);
+  if (idx >= 0) cfg.providers[idx] = prov;
+  else cfg.providers.push(prov);
+
+  const btn = $('#m-save');
+  btn.disabled = true;
+  try{
+    if (!await postConfig(false)){
+      // Discard the unsaved change but keep the modal and the
+      // operator's input so they can retry.
+      await load();
+      btn.disabled = false;
+      return;
+    }
+    closeModal();
+    await fetchModels(name);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+/* ---------- misc ---------- */
+$$('.copy').forEach(b => b.addEventListener('click', async () => {
+  const input = $('#' + b.dataset.copy);
+  const text = input.value;
+  try{
+    await navigator.clipboard.writeText(text);
+  }catch(e){
+    input.removeAttribute('readonly');
+    input.select();
+    try{ document.execCommand('copy'); }catch(_){}
+    input.setAttribute('readonly', '');
+    window.getSelection().removeAllRanges();
+  }
+  const old = b.textContent;
+  b.textContent = 'Copied ✓';
+  setTimeout(() => { b.textContent = old; }, 1200);
+}));
+
+$('#btn-refresh').addEventListener('click', load);
+
+/* connection bar uses the origin the page was actually served from */
+$('#conn-url').value = location.origin + '/v1';
+
+/* auto-refresh status every 5s */
+setInterval(refreshStatus, 5000);
+
+load();
+</script>
+</body>
+</html>
